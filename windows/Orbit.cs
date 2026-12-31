@@ -17,9 +17,9 @@ using F=System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:System.Reflection.AssemblyVersion("0.9.0.0")]
+[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
 [assembly:System.Reflection.AssemblyTitle("MEK Orbit")]
-class Orbit {
+partial class Orbit {
 [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out ulong idle,out ulong kernel,out ulong user);
 [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx([In,Out]ulong[] data);
 [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
@@ -82,7 +82,7 @@ void position(){
 var screens=F.Screen.AllScreens;if(screen>=screens.Length)screen=0;
 var a=screens[screen].WorkingArea;
 double dpi=PresentationSource.FromVisual(top).CompositionTarget.TransformToDevice.M11;
-scale=Math.Min(1,Math.Min(a.Width/dpi/630,a.Height/dpi/560));
+scale=Math.Min(1,Math.Min(a.Width/dpi/700,a.Height/dpi/560));
 foreach(var w in new[]{top,dock}){
 ((Border)w.Content).LayoutTransform=new ScaleTransform(scale,scale);
 var panel=(Border)w.Content;panel.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));w.UpdateLayout();
@@ -94,6 +94,7 @@ void key(byte k){keybd_event(k,0,1,UIntPtr.Zero);keybd_event(k,0,3,UIntPtr.Zero)
 void buildDock(){
 var p=row();dock.Content=glass(p);
 Action<string,string,Action> add=(i,n,a)=>p.Children.Add(button(i,a,n,false,true));
+add("\uE771","Aurora workspace",workspace);
 add("\uE80F","Dashboard",()=>show(0));
 add("\uE8B7","Explorer",()=>launch("explorer.exe"));
 add("\uE774","Default browser",()=>launch("https://www.bing.com"));
@@ -233,7 +234,7 @@ string path=f.FullName;bool partial=f.Extension==".crdownload"||f.Extension==".p
 entry(p,(partial?"In progress   ·   ":"")+f.Name+"    "+(f.Length/1048576.0).ToString("0.0")+" MB",()=>{try{Process.Start("explorer.exe","/select,\""+path+"\"");}catch{notify("Unable to locate file.");}});}
 if(p.Children.Count==0)p.Children.Add(label("Downloads is empty."));}
 void settings(){
-body.Children.Add(label("MEK  /  ORBIT     0.9   •   Preview",17,mint));
+body.Children.Add(label("MEK  /  ORBIT     Aurora   •   Beta",17,mint));
 var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};body.Children.Add(grid);
 foreach(string option in new[]{"Hide floating dock","Click to expand only","Reduce motion","Hide media titles","Hide over full screen","Download alerts"}){
 bool on=flags.Contains(option);
@@ -276,11 +277,15 @@ void visible(){
 if(hidden||covered){top.Hide();dock.Hide();return;}
 if(!top.IsVisible)top.Show();
 if(flags.Contains("Hide floating dock"))dock.Hide();else if(!dock.IsVisible)dock.Show();}
-void toggle(){hidden=!hidden;covered=false;visible();if(!hidden)show(0);}
-void quit(){quitting=true;tray.Dispose();if(watcher!=null)watcher.Dispose();Application.Current.Shutdown();}
+void toggle(){if(space!=null&&space.IsVisible){desktop();return;}hidden=!hidden;covered=false;visible();if(!hidden)show(0);}
+void quit(){quitting=true;ready=false;if(view!=null)view.Dispose();tray.Dispose();if(watcher!=null)watcher.Dispose();Application.Current.Shutdown();}
 int count;
 void tick(){
 if(finish.HasValue&&DateTime.Now>=finish.Value){finish=null;notify("Focus complete. Take a break.");System.Media.SystemSounds.Asterisk.Play();}
+if(space!=null&&space.IsVisible&&ready){
+ if(!flags.Contains("Hide media titles")&&count++%4==0)readMedia();
+ sendMetrics();
+}
 if(hidden)return;
 if(page<0&&flags.Contains("Hide over full screen")){
 RECT r;var a=F.Screen.AllScreens[Math.Min(screen,F.Screen.AllScreens.Length-1)].Bounds;
@@ -295,11 +300,11 @@ if(page==1)song.Text=track;
 foreach(var a in refresh)a();}
 [DllImport("user32.dll")]static extern IntPtr GetShellWindow();
 [DllImport("user32.dll")]static extern IntPtr GetDesktopWindow();
-void dashboard(){hidden=covered=false;visible();if(page>=0&&pin)open(-1);else show(0);}
+void dashboard(){if(space!=null&&space.IsVisible){desktop(0);return;}hidden=covered=false;visible();if(page>=0&&pin)open(-1);else show(0);}
 void start(){
 Directory.CreateDirectory(dir);if(File.Exists(prefs))flags.UnionWith(File.ReadAllLines(prefs));
 tray=new F.NotifyIcon{Text="MEK Orbit",Icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location),Visible=true};
-var menu=new F.ContextMenuStrip();menu.Items.Add("Dashboard",null,(s,e)=>dashboard());menu.Items.Add("Show / hide",null,(s,e)=>toggle());menu.Items.Add("Settings",null,(s,e)=>{hidden=covered=false;visible();show(5);});menu.Items.Add("Exit",null,(s,e)=>quit());tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>dashboard();
+var menu=new F.ContextMenuStrip();menu.Items.Add("Aurora workspace",null,(s,e)=>workspace());menu.Items.Add("Dashboard",null,(s,e)=>dashboard());menu.Items.Add("Show / hide",null,(s,e)=>toggle());menu.Items.Add("Settings",null,(s,e)=>{hidden=covered=false;visible();show(5);});menu.Items.Add("Exit",null,(s,e)=>quit());tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>dashboard();
 top=window();dock=window();buildDock();root=row(false);top.Content=shell=glass(root);
 mini=row();mini.Children.Add(label("◉",17,mint));mini.Children.Add(status=label("MEK   /   ORBIT",13,white,144));mini.Children.Add(label("⌄",15,lilac));
 mini.MouseLeftButtonUp+=(s,e)=>show(0);
@@ -309,10 +314,13 @@ top.MouseEnter+=(s,e)=>{hover.Stop();hover.Start();};top.MouseLeave+=(s,e)=>{hov
 visible();var src=(HwndSource)PresentationSource.FromVisual(top);hot=RegisterHotKey(src.Handle,1,0x4003,32);
 src.AddHook((IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled)=>{if(msg==0x312)dashboard();if(msg==0x7E||msg==0x1A)top.Dispatcher.BeginInvoke(new Action(position));return IntPtr.Zero;});
 watch();stats();show(0);
+top.Dispatcher.BeginInvoke(new Action(workspace));
 var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>tick();timer.Start();}
-[STAThread]static void Main(){
+[STAThread]static void Main(string[] args){
 bool first;using(var mutex=new System.Threading.Mutex(true,@"Local\MEKOrbit09",out first)){
-if(!first){MessageBox.Show("Orbit is already running. Check the tray or press Ctrl + Alt + Space.");return;}
+if(!first){if(args.Contains("--self-test"))Environment.Exit(3);MessageBox.Show("Orbit is already running. Check the tray or press Ctrl + Alt + Space.");return;}
 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
-try{var o=new Orbit();o.start();app.Run();}catch(Exception e){MessageBox.Show(e.Message,"Orbit startup error");}}}
+try{var o=new Orbit();o.testing=args.Contains("--self-test");
+if(o.testing){var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>Environment.Exit(2);limit.Start();}
+o.start();app.Run();}catch(Exception e){if(args.Contains("--self-test"))Environment.Exit(1);MessageBox.Show(e.Message,"Orbit startup error");}}}
 }

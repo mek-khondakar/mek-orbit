@@ -1,0 +1,33 @@
+name: Windows Aurora
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['windows/**', '.github/workflows/aurora.yml', '*.js', '*.css', 'index.html']
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Windows toolchain
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\NSIS\makensis.exe")) { choco install nsis -y --no-progress }
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          "$vs\MSBuild\Current\Bin\Roslyn" >> $env:GITHUB_PATH
+      - name: Build Aurora and setup
+        shell: cmd
+        run: windows\build.cmd
+      - name: Install, verify workspace and native panels, uninstall
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'MEK Orbit'
+          $setup = Start-Process .\windows\MEK-Orbit-Aurora-1.0-beta-x64.exe -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw 'Install failed' }
+          $app = Start-Process "$dir\Orbit.exe" -ArgumentList '--self-test' -PassThru
+          if (!$app.WaitForExit(85000) -or $app.ExitCode -ne 0) { throw "Smoke test failed: $($app.ExitCode)" }
+          Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
+          if (Test-Path "$dir\Orbit.exe") { throw 'Uninstall failed' }

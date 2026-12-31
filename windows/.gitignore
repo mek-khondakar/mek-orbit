@@ -1,0 +1,5 @@
+packages/
+*.exe
+*.dll
+Aurora.html
+WebView2-*.txt
