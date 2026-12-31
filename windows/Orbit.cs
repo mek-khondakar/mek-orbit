@@ -317,10 +317,14 @@ watch();stats();show(0);
 top.Dispatcher.BeginInvoke(new Action(workspace));
 var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>tick();timer.Start();}
 [STAThread]static void Main(string[] args){
+if(args.Contains("--self-test")){
+ AppDomain.CurrentDomain.UnhandledException+=(s,e)=>{trace(e.ExceptionObject.ToString());Environment.Exit(5);};
+ trace("Starting native application");
+}
 bool first;using(var mutex=new System.Threading.Mutex(true,@"Local\MEKOrbit09",out first)){
 if(!first){if(args.Contains("--self-test"))Environment.Exit(3);MessageBox.Show("Orbit is already running. Check the tray or press Ctrl + Alt + Space.");return;}
 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
 try{var o=new Orbit();o.testing=args.Contains("--self-test");
-if(o.testing){var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>Environment.Exit(2);limit.Start();}
-o.start();app.Run();}catch(Exception e){if(args.Contains("--self-test"))Environment.Exit(1);MessageBox.Show(e.Message,"Orbit startup error");}}}
+if(o.testing){app.DispatcherUnhandledException+=(s,e)=>{trace(e.Exception.ToString());Environment.Exit(4);};var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>Environment.Exit(2);limit.Start();}
+o.start();if(o.testing)trace("Native ready");app.Run();}catch(Exception e){if(args.Contains("--self-test")){trace(e.ToString());Environment.Exit(1);}MessageBox.Show(e.Message,"Orbit startup error");}}}
 }

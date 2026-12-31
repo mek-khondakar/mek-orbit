@@ -12,6 +12,7 @@ using Microsoft.Web.WebView2.Wpf;
 using F=System.Windows.Forms;
 
 partial class Orbit {
+    static void trace(string s){File.AppendAllText(Path.Combine(Path.GetTempPath(),"orbit-check.txt"),s+Environment.NewLine);}
     Window space;
     WebView2 view;
     bool ready, testing;
@@ -43,10 +44,11 @@ partial class Orbit {
                 WindowStartupLocation=WindowStartupLocation.CenterScreen};
             space.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;desktop();}};
             space.StateChanged+=(s,e)=>{if(!quitting&&space.WindowState==WindowState.Minimized)desktop();};
-            space.Show();
+            space.Show();if(testing)trace("Opening WebView");
             var environment=await CoreWebView2Environment.CreateAsync(null,dataRoot);
             await view.EnsureCoreWebView2Async(environment);
             var web=view.CoreWebView2;
+            if(testing){trace("WebView ready");web.NavigationCompleted+= (s,e)=>trace("Document loaded "+e.IsSuccess+" "+e.WebErrorStatus);}
             web.Settings.AreDefaultContextMenusEnabled=false;
             web.Settings.AreDevToolsEnabled=false;
             web.Settings.AreHostObjectsAllowed=false;
@@ -56,7 +58,7 @@ partial class Orbit {
             web.NewWindowRequested+=(s,e)=>e.Handled=true;
             web.NavigationStarting+=(s,e)=>{if(e.Uri!="about:blank")e.Cancel=true;};
             web.WebMessageReceived+=(s,e)=>{
-                if(e.Source!="about:blank")return;
+                if(testing)trace("Message from "+e.Source);if(e.Source!="about:blank")return;
                 try{command(e.TryGetWebMessageAsString());}catch(Exception error){if(testing)fail(error);else notify("This control is unavailable.");}
             };
             web.ProcessFailed+=(s,e)=>{if(!quitting){ready=false;desktop();notify("Restart Orbit to reload the workspace.");}};
@@ -148,13 +150,13 @@ partial class Orbit {
             case "exit":quit();break;
         }
     }
-    void fail(Exception e){Console.Error.WriteLine(e);Environment.Exit(1);}
+    void fail(Exception e){trace(e.ToString());Environment.Exit(1);}
     async void checkWorkspace(){
         try{
             await System.Threading.Tasks.Task.Delay(1200);
             var result=await view.CoreWebView2.ExecuteScriptAsync("Boolean(window.orbitReady && document.querySelector('#tools') && document.querySelector('#mini') && window.hasMetrics)");
             if(result!="true"||cpu<0||ram<0||disk<0)throw new Exception("Desktop bridge failed: "+result);
-            desktop(0);open(1);open(2);open(5);open(-1);Environment.Exit(0);
+            trace("Verified metrics and WebView2");desktop(0);open(1);open(2);open(5);open(-1);trace("Native panels ready");Environment.Exit(0);
         }catch(Exception e){fail(e);}
     }
 }

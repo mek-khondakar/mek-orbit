@@ -11,7 +11,7 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Prepare Windows toolchain
         shell: pwsh
         run: |
@@ -28,6 +28,11 @@ jobs:
           $setup = Start-Process .\windows\MEK-Orbit-Aurora-1.0-beta-x64.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw 'Install failed' }
           $app = Start-Process "$dir\Orbit.exe" -ArgumentList '--self-test' -PassThru
-          if (!$app.WaitForExit(85000) -or $app.ExitCode -ne 0) { throw "Smoke test failed: $($app.ExitCode)" }
+          $done = $app.WaitForExit(85000)
+          Get-Content "$env:TEMP\orbit-check.txt" -ErrorAction SilentlyContinue
+          if (!$done -or $app.ExitCode -ne 0) {
+            Get-WinEvent -FilterHashtable @{LogName='Application';ProviderName='.NET Runtime';StartTime=(Get-Date).AddMinutes(-3)} -ErrorAction SilentlyContinue | Where-Object Message -Match 'Orbit.exe' | Select-Object -ExpandProperty Message
+            throw "Smoke test failed: $($app.ExitCode)"
+          }
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           if (Test-Path "$dir\Orbit.exe") { throw 'Uninstall failed' }
