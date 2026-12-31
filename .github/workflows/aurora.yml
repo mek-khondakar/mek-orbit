@@ -36,3 +36,16 @@ jobs:
           }
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           if (Test-Path "$dir\Orbit.exe") { throw 'Uninstall failed' }
+      - name: Record tested installer checksum
+        shell: pwsh
+        run: |
+          $file = 'windows/MEK-Orbit-Aurora-1.0-beta-x64.exe'
+          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
+          "$hash  $(Split-Path $file -Leaf)" | Tee-Object -FilePath "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MEK-Orbit-Aurora-Windows-x64
+          path: |
+            windows/MEK-Orbit-Aurora-1.0-beta-x64.exe
+            windows/MEK-Orbit-Aurora-1.0-beta-x64.exe.sha256
+          if-no-files-found: error
