@@ -56,14 +56,24 @@ partial class Orbit {
             web.Settings.AreBrowserAcceleratorKeysEnabled=false;
             web.PermissionRequested+=(s,e)=>e.State=CoreWebView2PermissionState.Deny;
             web.NewWindowRequested+=(s,e)=>e.Handled=true;
-            web.NavigationStarting+=(s,e)=>{if(e.Uri!="about:blank")e.Cancel=true;};
+            const string localUri="https://aurora.invalid/index.html";
+            web.AddWebResourceRequestedFilter("*",CoreWebView2WebResourceContext.All);
+            web.WebResourceRequested+=(s,e)=>{
+                if(e.Request.Uri==localUri && e.ResourceContext==CoreWebView2WebResourceContext.Document){
+                    var stream=typeof(Orbit).Assembly.GetManifestResourceStream("Aurora.html");
+                    e.Response=environment.CreateWebResourceResponse(stream,200,"OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                }else if(e.Request.Uri.StartsWith("https:",StringComparison.OrdinalIgnoreCase)||e.Request.Uri.StartsWith("http:",StringComparison.OrdinalIgnoreCase)){
+                    e.Response=environment.CreateWebResourceResponse(null,403,"Forbidden","");
+                }
+            };
+            web.NavigationStarting+=(s,e)=>{if(e.Uri!=localUri)e.Cancel=true;};
             web.WebMessageReceived+=(s,e)=>{
-                if(testing)trace("Message from "+e.Source);if(e.Source!="about:blank")return;
+                if(testing)trace("Message from "+e.Source.Substring(0,Math.Min(e.Source.Length,32)));
+                if(e.Source!=localUri||web.Source!=localUri)return;
                 try{command(e.TryGetWebMessageAsString());}catch(Exception error){if(testing)fail(error);else notify("This control is unavailable.");}
             };
             web.ProcessFailed+=(s,e)=>{if(!quitting){ready=false;desktop();notify("Restart Orbit to reload the workspace.");}};
-            using(var stream=typeof(Orbit).Assembly.GetManifestResourceStream("Aurora.html"))
-            using(var reader=new StreamReader(stream,Encoding.UTF8))web.NavigateToString(reader.ReadToEnd());
+            web.Navigate(localUri);
         }catch(Exception e){
             if(testing){fail(e);return;}
             if(view!=null)view.Dispose();if(space!=null)space.Hide();space=null;view=null;
@@ -110,7 +120,7 @@ partial class Orbit {
             if(value!=restore){File.WriteAllText(layoutFile,value);restore=value;}return;
         }
         switch(text){
-            case "reset":restore="";File.WriteAllText(layoutFile,"{}");view.CoreWebView2.Reload();break;
+            case "reset":restore="";File.WriteAllText(layoutFile,"{}");ready=false;view.CoreWebView2.Reload();break;
             case "desktop":desktop();break;
             case "dashboard":desktop(0);break;
             case "switch":desktop(2);break;
@@ -150,13 +160,14 @@ partial class Orbit {
             case "exit":quit();break;
         }
     }
-    void fail(Exception e){trace(e.ToString());Environment.Exit(1);}
+    void stopCheck(int code){ready=false;if(view!=null)view.Dispose();Environment.Exit(code);}
+    void fail(Exception e){trace(e.ToString());stopCheck(1);}
     async void checkWorkspace(){
         try{
             await System.Threading.Tasks.Task.Delay(1200);
             var result=await view.CoreWebView2.ExecuteScriptAsync("Boolean(window.orbitReady && document.querySelector('#tools') && document.querySelector('#mini') && window.hasMetrics)");
             if(result!="true"||cpu<0||ram<0||disk<0)throw new Exception("Desktop bridge failed: "+result);
-            trace("Verified metrics and WebView2");desktop(0);open(1);open(2);open(5);open(-1);trace("Native panels ready");Environment.Exit(0);
+            trace("Verified metrics and WebView2");desktop(0);open(1);open(2);open(5);open(-1);trace("Native panels ready");stopCheck(0);
         }catch(Exception e){fail(e);}
     }
 }

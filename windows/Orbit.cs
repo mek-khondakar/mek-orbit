@@ -325,6 +325,6 @@ bool first;using(var mutex=new System.Threading.Mutex(true,@"Local\MEKOrbit09",o
 if(!first){if(args.Contains("--self-test"))Environment.Exit(3);MessageBox.Show("Orbit is already running. Check the tray or press Ctrl + Alt + Space.");return;}
 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
 try{var o=new Orbit();o.testing=args.Contains("--self-test");
-if(o.testing){app.DispatcherUnhandledException+=(s,e)=>{trace(e.Exception.ToString());Environment.Exit(4);};var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>Environment.Exit(2);limit.Start();}
+if(o.testing){app.DispatcherUnhandledException+=(s,e)=>{trace(e.Exception.ToString());Environment.Exit(4);};var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>o.stopCheck(2);limit.Start();}
 o.start();if(o.testing)trace("Native ready");app.Run();}catch(Exception e){if(args.Contains("--self-test")){trace(e.ToString());Environment.Exit(1);}MessageBox.Show(e.Message,"Orbit startup error");}}}
 }
