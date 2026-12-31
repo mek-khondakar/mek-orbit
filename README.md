@@ -1,6 +1,6 @@
 # MEK Orbit · Aurora Edition
 
-[Explore the desktop](https://mek-khondakar.github.io/mek-orbit/) · [Developer portfolio](https://mek-khondakar.github.io/Emran-portfolio/)
+[**Install MEK Orbit · Windows 11 x64**](https://github.com/mek-khondakar/mek-orbit/releases/latest/download/MEK-Orbit-Setup-x64.exe) · [Explore the desktop](https://mek-khondakar.github.io/mek-orbit/) · [Developer portfolio](https://mek-khondakar.github.io/Emran-portfolio/)
 
 ![Aurora desktop with a floating dock and mountain wallpaper](screenshots/orbit-1.jpg)
 
@@ -19,7 +19,7 @@ MEK Orbit brings two desktop experiments together. The browser demo lets you exp
 
 Open index.html with its sibling files present. No package installation or backend is required. The interface uses HTML, CSS, Canvas and JavaScript. The clock uses local time. Hardware readings, weather, account activity, downloads, installation and device controls are simulated. The music visualizer is silent.
 
-## Aurora for Windows 11 x64 · 1.0 beta
+## Aurora for Windows 11 x64 · 1.1
 
 The [Windows app](windows/) opens a maximized WebView2 workspace. Select **Windows desktop** for the system-wide dock and island. **Windows panel** opens the native dashboard. The first dock icon or the tray menu reopens Aurora. Press **Ctrl + Alt + Space** to toggle the dashboard. Closing the workspace leaves Orbit in the tray. Choose **Exit** there to quit.
 
@@ -31,9 +31,17 @@ The [Windows app](windows/) opens a maximized WebView2 workspace. Select **Windo
 | Appearance | Animated scenes, widgets, idle screen, notes, tasks and modes inside Aurora. Windows retains its own shell, taskbar, wallpaper and Alt+Tab. |
 | Simulations | Notification previews, account examples, sample weather, keyboard display, setup and window animation lab. Quick controls use Windows settings for device changes. |
 
+### Install and update
+
+Download the setup file above and run it on a Windows 11 x64 PC with Edge WebView2. For an existing 1.0 beta, exit Orbit in the tray first and install over it once. The installer is unsigned.
+
+In 1.1, open **Settings → Check for updates**, or use the tray menu. A daily check contacts this repository on GitHub while Orbit is running. Disable it in Dock settings if desired. When a newer version is available, confirm the download to open the setup wizard. Finish the wizard to restart Orbit. Your settings, notes and tasks stay in the same user profile.
+
+The workflow publishes builds from main only after Windows smoke checks pass. The app compares the release version, file size and SHA-256 checksum before opening setup. The checksum comes from the same release and does not replace publisher signing.
+
 ### Build and test
 
-Use the Visual Studio Developer Command Prompt with .NET Framework 4.8 targeting pack, Python 3, and NSIS 3 in its standard folder. From the windows directory run **build.cmd**. This retrieves pinned Microsoft SDK archives and verifies their checksums. The output is MEK-Orbit-Aurora-1.0-beta-x64.exe. The app requires Microsoft Edge WebView2 Runtime. The beta is unsigned. Exit any previous copy before upgrading.
+Use the Visual Studio Developer Command Prompt with .NET Framework 4.8 targeting pack, Python 3, and NSIS 3 in its standard folder. From the windows directory run **build.cmd**. This retrieves pinned Microsoft SDK archives and verifies their checksums. The output is MEK-Orbit-Setup-x64.exe. The app requires Microsoft Edge WebView2 Runtime. The beta is unsigned. Exit any previous copy before upgrading.
 
 The [successful Windows test](https://github.com/mek-khondakar/mek-orbit/actions/runs/53009540103) covered the initial beta. The [Windows workflow](https://github.com/mek-khondakar/mek-orbit/actions/workflows/aurora.yml) builds on Windows Server 2022, installs in the runner account, opens WebView2, checks metrics and native panels, then uninstalls. It does not validate Windows 11 hardware or third-party account integrations.
 

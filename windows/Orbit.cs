@@ -17,7 +17,7 @@ using F=System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly:System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
-[assembly:System.Reflection.AssemblyVersion("1.0.0.0")]
+
 [assembly:System.Reflection.AssemblyTitle("MEK Orbit")]
 partial class Orbit {
 [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out ulong idle,out ulong kernel,out ulong user);
@@ -234,13 +234,16 @@ string path=f.FullName;bool partial=f.Extension==".crdownload"||f.Extension==".p
 entry(p,(partial?"In progress   ·   ":"")+f.Name+"    "+(f.Length/1048576.0).ToString("0.0")+" MB",()=>{try{Process.Start("explorer.exe","/select,\""+path+"\"");}catch{notify("Unable to locate file.");}});}
 if(p.Children.Count==0)p.Children.Add(label("Downloads is empty."));}
 void settings(){
-body.Children.Add(label("MEK  /  ORBIT     Aurora   •   Beta",17,mint));
+body.Children.Add(label("MEK  /  ORBIT     Aurora   •   "+Installed.ToString(3),17,mint));
+var updates=row();body.Children.Add(updates);
+updates.Children.Add(button("Check for updates",()=>checkUpdates(true)));
+updates.Children.Add(updateLabel=label(updateMessage,13,mint));
 var grid=new System.Windows.Controls.Primitives.UniformGrid{Columns=2};body.Children.Add(grid);
-foreach(string option in new[]{"Hide floating dock","Click to expand only","Reduce motion","Hide media titles","Hide over full screen","Download alerts"}){
+foreach(string option in new[]{"Hide floating dock","Click to expand only","Reduce motion","Hide media titles","Hide over full screen","Download alerts",NoAuto}){
 bool on=flags.Contains(option);
 grid.Children.Add(button((on?"●   ":"○   ")+option,()=>{if(on)flags.Remove(option);else flags.Add(option);
 try{File.WriteAllLines(prefs,flags);}catch{notify("Settings could not be saved.");}
-watch();visible();show(5);},"",on));}
+watch();visible();show(5);reportUpdate(updateMessage);},"",on));}
 var line=row();body.Children.Add(line);
 line.Children.Add(button("Next monitor",()=>{screen=(screen+1)%F.Screen.AllScreens.Length;position();}));
 line.Children.Add(button("Hide to tray",toggle));line.Children.Add(button("Exit Orbit",quit));
@@ -304,7 +307,7 @@ void dashboard(){if(space!=null&&space.IsVisible){desktop(0);return;}hidden=cove
 void start(){
 Directory.CreateDirectory(dir);if(File.Exists(prefs))flags.UnionWith(File.ReadAllLines(prefs));
 tray=new F.NotifyIcon{Text="MEK Orbit",Icon=System.Drawing.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location),Visible=true};
-var menu=new F.ContextMenuStrip();menu.Items.Add("Aurora workspace",null,(s,e)=>workspace());menu.Items.Add("Dashboard",null,(s,e)=>dashboard());menu.Items.Add("Show / hide",null,(s,e)=>toggle());menu.Items.Add("Settings",null,(s,e)=>{hidden=covered=false;visible();show(5);});menu.Items.Add("Exit",null,(s,e)=>quit());tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>dashboard();
+var menu=new F.ContextMenuStrip();menu.Items.Add("Aurora workspace",null,(s,e)=>workspace());menu.Items.Add("Dashboard",null,(s,e)=>dashboard());menu.Items.Add("Show / hide",null,(s,e)=>toggle());menu.Items.Add("Settings",null,(s,e)=>{hidden=covered=false;visible();show(5);});menu.Items.Add("Check for updates",null,(s,e)=>checkUpdates(true));menu.Items.Add("Exit",null,(s,e)=>quit());tray.ContextMenuStrip=menu;tray.DoubleClick+=(s,e)=>dashboard();
 top=window();dock=window();buildDock();root=row(false);top.Content=shell=glass(root);
 mini=row();mini.Children.Add(label("◉",17,mint));mini.Children.Add(status=label("MEK   /   ORBIT",13,white,144));mini.Children.Add(label("⌄",15,lilac));
 mini.MouseLeftButtonUp+=(s,e)=>show(0);
@@ -313,7 +316,7 @@ hover.Tick+=(s,e)=>{hover.Stop();if(top.IsMouseOver&&page<0&&!flags.Contains("Cl
 top.MouseEnter+=(s,e)=>{hover.Stop();hover.Start();};top.MouseLeave+=(s,e)=>{hover.Stop();hover.Start();};
 visible();var src=(HwndSource)PresentationSource.FromVisual(top);hot=RegisterHotKey(src.Handle,1,0x4003,32);
 src.AddHook((IntPtr hwnd,int msg,IntPtr w,IntPtr l,ref bool handled)=>{if(msg==0x312)dashboard();if(msg==0x7E||msg==0x1A)top.Dispatcher.BeginInvoke(new Action(position));return IntPtr.Zero;});
-watch();stats();show(0);
+watch();stats();show(0);startUpdates();
 top.Dispatcher.BeginInvoke(new Action(workspace));
 var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};timer.Tick+=(s,e)=>tick();timer.Start();}
 [STAThread]static void Main(string[] args){
@@ -326,5 +329,5 @@ if(!first){if(args.Contains("--self-test"))Environment.Exit(3);MessageBox.Show("
 var app=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};
 try{var o=new Orbit();o.testing=args.Contains("--self-test");
 if(o.testing){app.DispatcherUnhandledException+=(s,e)=>{trace(e.Exception.ToString());Environment.Exit(4);};var limit=new DispatcherTimer{Interval=TimeSpan.FromSeconds(50)};limit.Tick+=(s,e)=>o.stopCheck(2);limit.Start();}
-o.start();if(o.testing)trace("Native ready");app.Run();}catch(Exception e){if(args.Contains("--self-test")){trace(e.ToString());Environment.Exit(1);}MessageBox.Show(e.Message,"Orbit startup error");}}}
+if(o.testing)o.testUpdate();o.start();if(o.testing)trace("Native ready");app.Run();}catch(Exception e){if(args.Contains("--self-test")){trace(e.ToString());Environment.Exit(1);}MessageBox.Show(e.Message,"Orbit startup error");}}}
 }

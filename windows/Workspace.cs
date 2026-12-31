@@ -111,7 +111,7 @@ partial class Orbit {
             ready=true;
             if(!testing&&File.Exists(layoutFile)&&new FileInfo(layoutFile).Length<250000)restore=File.ReadAllText(layoutFile);
             send(new {type="restore",value=restore});sendMetrics();
-            if(testing)checkWorkspace();
+            reportUpdate(updateMessage);if(testing)checkWorkspace();
             return;
         }
         if(testing||!ready)return;
@@ -120,6 +120,7 @@ partial class Orbit {
             if(value!=restore){File.WriteAllText(layoutFile,value);restore=value;}return;
         }
         switch(text){
+            case "update":checkUpdates(true);break;
             case "reset":restore="";File.WriteAllText(layoutFile,"{}");ready=false;view.CoreWebView2.Reload();break;
             case "desktop":desktop();break;
             case "dashboard":desktop(0);break;
@@ -165,7 +166,7 @@ partial class Orbit {
     async void checkWorkspace(){
         try{
             await System.Threading.Tasks.Task.Delay(1200);
-            var result=await view.CoreWebView2.ExecuteScriptAsync("Boolean(window.orbitReady && document.querySelector('#tools') && document.querySelector('#mini') && window.hasMetrics)");
+            var result=await view.CoreWebView2.ExecuteScriptAsync("Boolean(window.orbitReady && document.querySelector('#tools') && document.querySelector('#mini') && window.hasMetrics && window.updateReady)");
             if(result!="true"||cpu<0||ram<0||disk<0)throw new Exception("Desktop bridge failed: "+result);
             trace("Verified metrics and WebView2");desktop(0);open(1);open(2);open(5);open(-1);trace("Native panels ready");stopCheck(0);
         }catch(Exception e){fail(e);}

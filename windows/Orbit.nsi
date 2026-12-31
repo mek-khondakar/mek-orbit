@@ -1,6 +1,7 @@
 Unicode true
-Name "MEK Orbit Aurora 1.0 Beta (x64)"
-OutFile "MEK-Orbit-Aurora-1.0-beta-x64.exe"
+!include "version.nsh"
+Name "MEK Orbit Aurora ${VERSION} (x64)"
+OutFile "MEK-Orbit-Setup-x64.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\MEK Orbit"
 Icon "Orbit.ico"
@@ -20,7 +21,12 @@ UninstallIcon "Orbit.ico"
 Function .onInit
  System::Call 'kernel32::OpenMutexW(i 0x100000, i 0, w "Local\MEKOrbit09") p.r0'
  ${If} $0 != 0
+  System::Call 'kernel32::WaitForSingleObject(p r0, i 6000) i.r1'
   System::Call 'kernel32::CloseHandle(p r0)'
+  ${If} $1 == 0
+  ${OrIf} $1 == 128
+    Return
+  ${EndIf}
   MessageBox MB_OK "Exit MEK Orbit using the tray menu before updating."
   Abort
  ${EndIf}
@@ -38,7 +44,7 @@ Section
  CreateShortcut "$SMPROGRAMS\MEK Orbit.lnk" "$INSTDIR\Orbit.exe"
  WriteRegStr HKCU "${key}" "DisplayName" "MEK Orbit"
  WriteRegStr HKCU "${key}" "DisplayIcon" "$INSTDIR\Orbit.exe"
- WriteRegStr HKCU "${key}" "DisplayVersion" "1.0.0-beta"
+ WriteRegStr HKCU "${key}" "DisplayVersion" "${VERSION}"
  WriteRegStr HKCU "${key}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
 Section "Uninstall"

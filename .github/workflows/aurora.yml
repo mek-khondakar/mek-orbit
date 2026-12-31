@@ -25,9 +25,16 @@ jobs:
         shell: pwsh
         run: |
           $dir = Join-Path $env:LOCALAPPDATA 'MEK Orbit'
-          $setup = Start-Process .\windows\MEK-Orbit-Aurora-1.0-beta-x64.exe -ArgumentList '/S' -Wait -PassThru
+          $setup = Start-Process .\windows\MEK-Orbit-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw 'Install failed' }
-          $app = Start-Process "$dir\Orbit.exe" -ArgumentList '--self-test' -PassThru
+          $prefs = Join-Path $dir 'preferences.txt'
+          $layout = Join-Path $dir 'aurora-layout.json'
+          'Reduce motion' | Set-Content $prefs
+          '{"notes":"keep-me","tasks":["retain"]}' | Set-Content $layout
+          $upgrade = Start-Process .\windows\MEK-Orbit-Setup-x64.exe -ArgumentList '/S' -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0 -or (Get-Content $prefs) -ne 'Reduce motion' -or (Get-Content $layout) -ne '{"notes":"keep-me","tasks":["retain"]}') { throw 'Upgrade did not preserve user data' }
+          Write-Host 'Reinstall preserved settings, notes and tasks'
+          $app = Start-Process "$dir\Orbit.exe" -WorkingDirectory "$PWD\windows" -ArgumentList '--self-test'  -PassThru
           $done = $app.WaitForExit(85000)
           Get-Content "$env:TEMP\orbit-check.txt" -ErrorAction SilentlyContinue
           if (!$done -or $app.ExitCode -ne 0) {
@@ -36,16 +43,48 @@ jobs:
           }
           Start-Process "$dir\Uninstall.exe" -ArgumentList '/S' -Wait
           if (Test-Path "$dir\Orbit.exe") { throw 'Uninstall failed' }
-      - name: Record tested installer checksum
-        shell: pwsh
-        run: |
-          $file = 'windows/MEK-Orbit-Aurora-1.0-beta-x64.exe'
-          $hash = (Get-FileHash $file -Algorithm SHA256).Hash
-          "$hash  $(Split-Path $file -Leaf)" | Tee-Object -FilePath "$file.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: MEK-Orbit-Aurora-Windows-x64
           path: |
-            windows/MEK-Orbit-Aurora-1.0-beta-x64.exe
-            windows/MEK-Orbit-Aurora-1.0-beta-x64.exe.sha256
+            windows/MEK-Orbit-Setup-x64.exe
+            windows/MEK-Orbit-Setup-x64.exe.sha256
+            windows/orbit.json
           if-no-files-found: error
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: smoke
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: orbit-windows-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MEK-Orbit-Aurora-Windows-x64
+      - name: Publish the verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="1.1.$GITHUB_RUN_NUMBER"
+          sha256sum -c MEK-Orbit-Setup-x64.exe.sha256
+          test "$(jq -r .version orbit.json)" = "$version"
+          test "$(jq -r .sha256 orbit.json)" = "$(sha256sum MEK-Orbit-Setup-x64.exe | cut -d' ' -f1)"
+          latest=$(gh release list --exclude-drafts --exclude-pre-releases --json tagName --jq '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [[ -n "$latest" && "$(printf '%s\n' "$latest" "v$version" | sort -V | tail -1)" = "$latest" ]]; then
+            echo 'A matching or newer build is already published.'
+            exit 0
+          fi
+          gh release create "v$version" MEK-Orbit-Setup-x64.exe MEK-Orbit-Setup-x64.exe.sha256 orbit.json --target "$GITHUB_SHA" --latest --title "MEK Orbit Aurora $version · Windows 11 x64" --notes 'Download MEK-Orbit-Setup-x64.exe for Windows 11 x64. Exit previous builds from the system tray first. Requires Microsoft Edge WebView2 Runtime. The installer is unsigned. Use Settings → Check for updates for future versions.'
+          mkdir verify
+          gh release download "v$version" --dir verify
+          cd verify
+          sha256sum -c MEK-Orbit-Setup-x64.exe.sha256
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/MEK-Orbit-Setup-x64.exe" -o public.exe
+          cmp public.exe MEK-Orbit-Setup-x64.exe
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GH_REPO/releases/latest/download/orbit.json" -o public.json
+          cmp public.json orbit.json

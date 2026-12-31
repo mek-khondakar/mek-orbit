@@ -96,9 +96,30 @@ function updateLive() {
   if (page === 1 && C.querySelector("em"))
     C.querySelector("em").textContent = d.track || "Media controls";
 }
+let updateInfo = null;
+function displayUpdate() {
+  const info = document.querySelector("#buildInfo");
+  if (info)
+    info.textContent = updateInfo
+      ? "Aurora " + updateInfo.version + " · " + updateInfo.status
+      : "Aurora for Windows";
+  if (updateInfo?.status.startsWith("Update available"))
+    toast(updateInfo.status + " · Open Settings");
+}
 const originalPanel = render;
 render = function () {
   originalPanel();
+  if (page === 5) {
+    const box = document.createElement("div");
+    box.className = "row box";
+    box.innerHTML =
+      '<small id="buildInfo"></small><button class="on" data-native="update">Check for updates</button>';
+    C.querySelector("h3").textContent = "Workspace settings";
+    C.lastElementChild.textContent =
+      "Daily update checks can be switched off in Dock settings.";
+    C.prepend(box);
+    displayUpdate();
+  }
   if (page === 1) {
     const input = C.querySelector("input");
     if (input) input.parentElement.remove();
@@ -172,7 +193,10 @@ preview = function (a) {
     if (nativeQuick[i]) return post(nativeQuick[i]);
     if ([9, 10, 11, 12].includes(i)) return post("power");
     if (i === 13) return post("desktop");
-    if (i === 14) return post("github");
+    if (i === 14) {
+      saveLayout();
+      return post("update");
+    }
   }
   if (a === "reset") {
     post("layout:{}");
@@ -189,7 +213,7 @@ showMenu = function (a) {
     "!control2": "Night light settings",
     "!control3": "Power settings",
     "!control6": "Capture settings",
-    "!control14": "GitHub project",
+    "!control14": "Check for updates",
     "!control13": "Windows desktop",
   };
   for (const k of Object.keys(replacements)) {
@@ -232,6 +256,7 @@ document.addEventListener(
     const b = e.target.closest("[data-native]");
     if (b) {
       e.stopImmediatePropagation();
+      if (b.dataset.native === "update") saveLayout();
       post(b.dataset.native);
       return;
     }
@@ -278,6 +303,11 @@ function saveLayout() {
 }
 host.addEventListener("message", (e) => {
   const data = e.data;
+  if (data.type === "update") {
+    updateInfo = data;
+    window.updateReady = true;
+    displayUpdate();
+  }
   if (data.type === "restore") {
     try {
       const v = JSON.parse(data.value || "{}");

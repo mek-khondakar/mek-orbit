@@ -53,6 +53,13 @@ const { chromium } = require("playwright"),
       assert.equal(await p.innerText("#cpu"), "32%");
       await p.click("nav [data-a=p1]");
       await p.click("#content [data-a=play]");
+      await p.evaluate(() =>
+        respond({ type: "update", status: "Up to date", version: "1.1.9" }),
+      );
+      await p.click("nav [data-a=p5]");
+      await p.click("#content [data-native=update]");
+      assert.match(await p.innerText("#buildInfo"), /1.1.9/);
+      assert.ok(await p.evaluate(() => sent.includes("update")));
       await p.click("nav [data-a=fold]");
       await p.click("#dock [data-a=a1]");
       await p.click("[data-native=desktop]");

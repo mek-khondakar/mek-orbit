@@ -3,3 +3,8 @@ packages/
 *.dll
 Aurora.html
 WebView2-*.txt
+Version.cs
+version.nsh
+version.txt
+orbit.json
+*.sha256
