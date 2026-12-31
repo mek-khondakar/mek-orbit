@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>MEK Orbit • Aurora Edition</title>
+    <meta
+      name="description"
+      content="Explore MEK Orbit, an interactive desktop simulator with animated wallpapers, draggable widgets and a floating dock by MD Emran Khondakar."
+    />
+    <link rel="stylesheet" href="orbit.css" />
+  </head>
+  <body>
+    <div id="desk">
+      <canvas id="wall"></canvas>
+      <div id="icons"></div>
+      <div id="badge">MEK ORBIT　/　PREVIEW</div>
+      <div id="hint">↑ উপরের পিলে ট্যাপ করো</div>
+      <div id="window" class="glass" hidden>
+        <header class="row">
+          <span id="appname"></span>
+          <div class="flex">
+            <button data-a="min">−</button><button data-a="max">□</button
+            ><button data-a="close">×</button>
+          </div>
+        </header>
+        <div id="work"></div>
+      </div>
+      <div id="island" class="glass">
+        <button id="mini" data-a="p0"></button>
+        <div id="inside" hidden>
+          <nav></nav>
+          <div id="content"></div>
+        </div>
+      </div>
+      <div class="glass" id="dock"></div>
+      <footer></footer>
+      <div id="msg" class="glass" hidden></div>
+      <div id="standby" hidden>
+        <h2>MEK Orbit</h2>
+        <p>Preview paused</p>
+        <button data-a="resume">Restart Orbit</button>
+      </div>
+    </div>
+
+    <script src="desktop.js"></script>
+    <script src="aurora.js"></script>
+    <script src="motion.js"></script>
+  </body>
+</html>
